@@ -21,8 +21,6 @@ interface OpenWeatherResponse {
     main: {
         temp: number;
         feels_like: number;
-        pressure: number;
-        humidity: number;
     };
     wind: {
         speed: number;
@@ -36,10 +34,8 @@ interface OpenWeatherResponse {
 export class WeatherData implements Fetcher {
     private condition: number = WeatherCondition.CLEAR;
     private temperature: number = 0; // °C
-    private feelsLike: number = 0;   // °C
-    private humidity: number = 0;    // %
-    private pressure: number = 0;    // hPa
-    private windSpeed: number = 0;   // m/s
+    private feelsLike: number = 0; // °C
+    private windSpeed: number = 0; // m/s
     private sunrise: string = '00:00';
     private sunset: string = '00:00';
 
@@ -80,8 +76,6 @@ export class WeatherData implements Fetcher {
                 main: {
                     temp: 12,
                     feels_like: 10,
-                    humidity: 72,
-                    pressure: 1013,
                 },
                 wind: {
                     speed: 3.5,
@@ -109,8 +103,6 @@ export class WeatherData implements Fetcher {
             // `units=metric` → temperatures are already °C
             this.temperature = Math.round(data.main.temp);
             this.feelsLike = Math.round(data.main.feels_like);
-            this.humidity = data.main.humidity;
-            this.pressure = Math.round(data.main.pressure);
             this.windSpeed = Math.round(data.wind.speed);
             this.sunrise = this.formatTime(data.sys.sunrise);
             this.sunset = this.formatTime(data.sys.sunset);
@@ -130,9 +122,6 @@ export class WeatherData implements Fetcher {
         payload.writeInt16BE(this.temperature, offset);
         offset += 2;
         payload.writeInt16BE(this.feelsLike, offset);
-        offset += 2;
-        payload.writeUInt8(this.humidity, offset++);
-        payload.writeUInt16BE(this.pressure, offset);
         offset += 2;
         payload.writeUInt8(this.windSpeed, offset++);
         payload.write(this.sunrise, offset, 5, 'ascii');

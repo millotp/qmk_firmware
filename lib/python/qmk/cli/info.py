@@ -56,6 +56,10 @@ def show_keymap(kb_info_json, title_caps=True):
         if 'layout' not in keymap_data:
             return
 
+        # metadata-only exports (e.g. Configurator) may omit `layers` when keymap.c holds the matrix
+        if 'layers' not in keymap_data:
+            return
+
         layout_name = keymap_data['layout']
         layout_name = kb_info_json.get('layout_aliases', {}).get(layout_name, layout_name)  # Resolve alias names
 

@@ -6,18 +6,9 @@
  * Display layout (5 chars x 16 lines, rotated 270°):
  * ┌─────┐
  * │ ☀☀☀ │  Lines 0-1: Weather icon (2 rows)
- * │     │  Line 2: Spacer
- * │ 12° │  Line 3: Temperature
- * │  8° │  Line 4: Feels like
- * │ 72% │  Line 5: Humidity
- * │     │  Line 6: Spacer
- * │3.5  │  Line 7: Wind speed
- * │ m/s │  Line 8:
- * │     │  Line 9:
- * │     │  Line 10: Spacer
- * │1013 │  Line 11: Pressure
- * │     │  Line 12:
- * │     │  Line 13: Spacer
+ * │12/8°│  Line 2: Temp/feels °C, or single temp when equal (custom °C if narrow enough)
+ * │ 3m/s│  Line 3: Wind speed
+ * │     │  Lines 4-13: Metro spacer / icons (unchanged vs previous layout)
  * │07:30│  Line 14: Sunrise time
  * │18:45│  Line 15: Sunset time
  * └─────┘
@@ -142,8 +133,6 @@ static struct {
     uint8_t  condition;
     int16_t  temperature; // °C
     int16_t  feels_like;  // °C
-    uint8_t  humidity;    // %
-    uint16_t pressure;    // hPa
     uint8_t  wind_speed;  // m/s
     char     sunrise[6];  // "HH:MM\0"
     char     sunset[6];   // "HH:MM\0"
@@ -202,11 +191,9 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
             weather_data.condition   = data[1];
             weather_data.temperature = (int16_t)data[2] << 8 | data[3];
             weather_data.feels_like  = (int16_t)data[4] << 8 | data[5];
-            weather_data.humidity    = data[6];
-            weather_data.pressure    = (uint16_t)data[7] << 8 | data[8];
-            weather_data.wind_speed  = data[9];
-            strncpy(weather_data.sunrise, (char *)data + 10, 5);
-            strncpy(weather_data.sunset, (char *)data + 15, 5);
+            weather_data.wind_speed  = data[6];
+            strncpy(weather_data.sunrise, (char *)data + 7, 5);
+            strncpy(weather_data.sunset, (char *)data + 12, 5);
             weather_data.valid = true;
             break;
         case METRO_STATION_DATA_TYPE: {
@@ -255,7 +242,6 @@ static const char PROGMEM text_closed[] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4};
 
 // raw char
 static const char PROGMEM degree[] = {0x02, 0x05, 0x02, 0x00, 0x3E, 0x41, 0x41, 0x22}; // °C
-static const char PROGMEM hp[]     = {0x7C, 0x10, 0x70, 0x00, 0x7F, 0x09, 0x09, 0x06}; // hP
 
 // Render weather icon at current cursor position
 static void render_weather_icon(uint8_t condition) {
@@ -400,7 +386,7 @@ static void render_master(void) {
 
 // Render the slave (rigth) display with weather/metro info
 static void render_slave(void) {
-    char buf[6];
+    char buf[12];
 
     if (!weather_data.valid) {
         // Show placeholder when no data received
@@ -430,42 +416,26 @@ static void render_slave(void) {
         }
     }
 
-    // Line 0-1: Weather icon (centered)
+    // Lines 0-1: Weather icon (centered)
     render_weather_icon(weather_data.condition);
 
-    // Line 2: Spacer (empty)
+    // Line 2: temp/feels or single value when equal; °C glyph when text fits (~5 cols)
     oled_set_cursor(0, 2);
-    oled_advance_page(true);
-
-    // Line 3: Temperature
-    snprintf(buf, sizeof(buf), "%3d  ", weather_data.temperature);
+    int16_t t = weather_data.temperature;
+    int16_t f = weather_data.feels_like;
+    if (t == f) {
+        snprintf(buf, sizeof(buf), "%d", (int)t);
+    } else {
+        snprintf(buf, sizeof(buf), "%d/%d", (int)t, (int)f);
+    }
     oled_write(buf, false);
-    oled_set_cursor(3, 3);
-    oled_write_raw_P(degree, sizeof(degree));
+    if (strlen(buf) <= 5) {
+        oled_write_raw_P(degree, sizeof(degree));
+    }
 
-    // Line 4: Feels like
-    oled_set_cursor(0, 4);
-    snprintf(buf, sizeof(buf), "%3d  ", weather_data.feels_like);
-    oled_write(buf, false);
-    oled_set_cursor(3, 4);
-    oled_write_raw_P(degree, sizeof(degree));
-
-    // Line 5: Humidity
-    oled_set_cursor(0, 5);
-    snprintf(buf, sizeof(buf), "%3d%%", weather_data.humidity);
-    oled_write_ln(buf, false);
-
-    // Line 6: Pressure
-    snprintf(buf, sizeof(buf), "%4d", weather_data.pressure);
-    oled_write(buf, false);
-    oled_write_raw_P(hp, sizeof(hp));
-
-    // Line 7: Spacer
-    oled_set_cursor(0, 7);
-    oled_advance_page(true);
-
-    // Line 8: Wind speed
-    snprintf(buf, sizeof(buf), "%2dm/s", weather_data.wind_speed);
+    // Line 3: Wind speed
+    oled_set_cursor(0, 3);
+    snprintf(buf, sizeof(buf), "%dm/s", (int)weather_data.wind_speed);
     oled_write(buf, false);
     oled_advance_page(true);
 
